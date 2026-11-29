@@ -42,7 +42,16 @@ if ($petId) {                                         // id geçerli bir tam say
     $pet = $stmt->fetch(PDO::FETCH_ASSOC) ?: null;    // satır yoksa false yerine null
 }
 
-$viewerIsAdmin = (current_user()['role'] ?? '') === 'admin'; // sayfaya bakan kişi admin mi? (rol oturumda saklanır)
+$viewerIsAdmin = false;                               // sayfaya bakan kişi aktif admin mi? (rol veritabanından doğrulanır)
+$sessionUser   = current_user();                      
+
+if ($sessionUser !== null && !empty($sessionUser['user_id'])) { 
+    $roleStmt = $pdo->prepare(                        
+        'SELECT role FROM users WHERE user_id = ? AND is_active = 1 LIMIT 1'
+    );
+    $roleStmt->execute([(int)$sessionUser['user_id']]); 
+    $viewerIsAdmin = ($roleStmt->fetchColumn() === 'admin'); 
+}
 
 if ($pet !== null && $pet['status'] === 'hidden' && !$viewerIsAdmin) { // gizli hayvanı admin olmayan biri açtıysa
     $pet = null;                                      // hiç yokmuş gibi davran
