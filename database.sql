@@ -7,6 +7,7 @@
 
 SET NAMES utf8mb4;                                   -- Türkçe karakterler (ı, ş, ğ, İ) doğru aktarılsın
 
+SET FOREIGN_KEY_CHECKS = 0;
 
 -- M2: users, adoption_applications
 
@@ -206,3 +207,4 @@ INSERT INTO contact_messages (user_id, name, email, subject, body, is_read) VALU
 (NULL, 'Liam Brooks', 'liam.brooks@example.test', 'Volunteering at the shelter', 'Hi PetPal team, I would love to help out on weekends. Do you accept new volunteers at the Istanbul shelter?', 0),
 (3, 'Ece Kaya', 'user2@petpal.test', 'Vaccination records', 'Thank you for the quick response earlier. Will we receive the full vaccination booklet when picking up an adopted pet?', 1);
 
+SET FOREIGN_KEY_CHECKS = 1;
