@@ -2,35 +2,46 @@
 require_once 'config.php';
 require_once 'includes/auth.php';
 
+if (is_logged_in()) {
+    redirect('profile.php');
+}
+
 $rawNext = $_POST['next'] ?? $_GET['next'] ?? null;
 $next = sanitize_next_url(is_scalar($rawNext) ? (string) $rawNext : null);
 
-if (is_logged_in()) {
-    redirect($next ?? 'index.php');
-}
-
-$error = '';
+$errors = [];
+$authError = '';
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $email = trim((string) ($_POST['email'] ?? ''));
     $password = (string) ($_POST['password'] ?? '');
 
-    if ($email === '' || !filter_var($email, FILTER_VALIDATE_EMAIL) || $password === '') {
-        $error = 'Please enter a valid email address and password.';
-    } else {
+    if ($email === '') {
+        $errors['email'] = 'Email address is required.';
+    } elseif (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
+        $errors['email'] = 'Please enter a valid email address.';
+    }
+
+    if ($password === '') {
+        $errors['password'] = 'Password is required.';
+    }
+
+    if (empty($errors)) {
         $stmt = $pdo->prepare(
             'SELECT user_id, full_name, email, password_hash, role, is_active
-             FROM users
-             WHERE email = :email
-             LIMIT 1'
+               FROM users
+              WHERE email = ?
+              LIMIT 1'
         );
-        $stmt->execute([':email' => $email]);
+        $stmt->execute([$email]);
         $user = $stmt->fetch();
 
-        if (!$user || !password_verify($password, (string) $user['password_hash'])) {
-            $error = 'Invalid email address or password.';
-        } elseif (empty($user['is_active'])) {
-            $error = 'Your account is currently inactive. Please contact support.';
+        if (
+            !$user
+            || (int) $user['is_active'] !== 1
+            || !password_verify($password, (string) $user['password_hash'])
+        ) {
+            $authError = 'Invalid email or password.';
         } else {
             session_regenerate_id(true);
             $_SESSION['user'] = [
@@ -39,14 +50,23 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 'full_name' => (string) $user['full_name'],
             ];
 
-            set_flash('success', 'Welcome back, ' . $user['full_name'] . '!');
-            redirect($next ?? 'index.php');
+            if ($next !== null) {
+                redirect($next);
+            }
+
+            if ($user['role'] === 'admin' && file_exists(__DIR__ . '/admin/index.php')) {
+                redirect('admin/index.php');
+            }
+
+            redirect('profile.php');
         }
     }
 }
 
-$pageTitle = 'Login';
+$base = '';
+$pageTitle = 'Log in';
 $flash = get_flash();
+$formAction = 'login.php' . ($next !== null ? '?next=' . rawurlencode($next) : '');
 
 require_once 'includes/header.php';
 ?>
@@ -60,13 +80,13 @@ require_once 'includes/header.php';
                 </div>
             <?php } ?>
 
-            <?php if ($error !== '') { ?>
+            <?php if ($authError !== '') { ?>
                 <div class="alert-error" role="alert">
-                    <?php echo e($error); ?>
+                    <?php echo e($authError); ?>
                 </div>
             <?php } ?>
 
-            <form class="auth-form" action="login.php" method="POST">
+            <form class="auth-form" action="<?php echo e($formAction); ?>" method="POST" novalidate>
                 <?php if ($next !== null) { ?>
                     <input type="hidden" name="next" value="<?php echo e($next); ?>">
                 <?php } ?>
@@ -81,6 +101,9 @@ require_once 'includes/header.php';
                         maxlength="150"
                         required
                     >
+                    <?php if (isset($errors['email'])) { ?>
+                        <span class="error-text" role="alert"><?php echo e($errors['email']); ?></span>
+                    <?php } ?>
                 </div>
 
                 <div class="form-group">
@@ -91,6 +114,9 @@ require_once 'includes/header.php';
                         name="password"
                         required
                     >
+                    <?php if (isset($errors['password'])) { ?>
+                        <span class="error-text" role="alert"><?php echo e($errors['password']); ?></span>
+                    <?php } ?>
                 </div>
 
                 <button type="submit" class="btn btn-primary">Log In</button>
