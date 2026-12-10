@@ -9,3 +9,7 @@ Thumbs.db
 
 uploads/*
 !uploads/.gitkeep
+!uploads/pets/
+uploads/pets/*
+!uploads/pets/.gitkeep
+!uploads/pets/sample-*
