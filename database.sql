@@ -7,7 +7,6 @@
 
 SET NAMES utf8mb4;                                   -- Türkçe karakterler (ı, ş, ğ, İ) doğru aktarılsın
 
-SET FOREIGN_KEY_CHECKS = 0;
 
 -- M2: users, adoption_applications
 
@@ -113,42 +112,42 @@ INSERT INTO pet_categories (category_id, name, description) VALUES
 INSERT INTO pets
     (pet_id, category_id, name, breed, gender, age_months, size, city, description, vaccinated, image, status, created_by, created_at)
 VALUES
-    (1,  1, 'Luna',    'Golden Retriever mix', 'female',  15, 'medium', 'İzmir',
+    (1,  1, 'Luna',    'Golden Retriever', 'female',  15, 'medium', 'İzmir',
          'Luna is a friendly and playful dog who loves long walks.\nShe gets along well with children and other dogs.',
-         1, NULL, 'available', NULL, '2026-11-20 10:00:00'),
+         1, sample-luna.jpg, 'available', NULL, '2026-11-20 10:00:00'),
     (2,  2, 'Karamel', 'Tabby',                'male',    10, 'small',  'Ankara',
          'A curious young cat who follows people around the house and purrs loudly.',
-         1, NULL, 'available', NULL, '2026-11-19 14:30:00'),
+         1, sample-karamel.jpg, 'available', NULL, '2026-11-19 14:30:00'),
     (3,  4, 'Pamuk',   'Angora',               'female',  18, 'small',  'İstanbul',
          'A soft white rabbit who likes fresh greens and a quiet corner.',
-         1, NULL, 'available', NULL, '2026-11-18 09:15:00'),
+         1, sample-pamuk.jpg, 'available', NULL, '2026-11-18 09:15:00'),
     (4,  2, 'Zeytin',  NULL,                   'female',  36, 'small',  'Bursa',
          'A calm black cat. She is shy at first but very loving once she trusts you.',
-         1, NULL, 'available', NULL, '2026-11-17 16:45:00'),
+         1, sample-zeytin.jpg, 'available', NULL, '2026-11-17 16:45:00'),
     (5,  3, 'Boncuk',  'Budgerigar',           'unknown',  7, 'small',  'Antalya',
          'A cheerful green budgie who sings every morning.',
-         0, NULL, 'available', NULL, '2026-11-16 11:20:00'),
-    (6,  1, 'Duman',   'Anatolian Shepherd mix','male',    48, 'large',  'İzmir',
+         0, sample-boncuk.jpg, 'available', NULL, '2026-11-16 11:20:00'),
+    (6,  1, 'Duman',   'Anatolian Shepherd','male',    48, 'large',  'İzmir',
          'A gentle giant who needs a house with a garden and daily exercise.',
-         1, NULL, 'available', NULL, '2026-11-15 13:00:00'),
-    (7,  1, 'Fıstık',  'Terrier mix',          'female',   5, 'small',  'Ankara',
+         1, sample-duman.jpg, 'available', NULL, '2026-11-15 13:00:00'),
+    (7,  1, 'Fıstık',  'Terrier',          'female',   5, 'small',  'Ankara',
          'An energetic puppy who is learning to walk on a lead.',
-         0, NULL, 'available', NULL, '2026-11-14 10:30:00'),
-    (8,  2, 'Tarçın',  'British Shorthair mix','male',    24, 'medium', 'İstanbul',
+         0, sample-fistik.jpg, 'available', NULL, '2026-11-14 10:30:00'),
+    (8,  2, 'Çakıl',  'British Shorthair','male',    24, 'medium', 'İstanbul',
          'A relaxed cat who enjoys naps on the sofa and gentle brushing.',
-         1, NULL, 'available', NULL, '2026-11-13 15:10:00'),
-    (9,  2, 'Mırmır',  NULL,                   'male',    30, 'small',  'Ankara',
+         1, sample-cakil.jpg, 'available', NULL, '2026-11-13 15:10:00'),
+    (9,  2, 'Mırmır',  'Calico', 'male',                     30, 'small',  'Ankara',
          'A calm cat who enjoys sleeping in the sun.',
-         1, NULL, 'adopted',   NULL, '2026-11-05 12:00:00'),
-    (10, 1, 'Gölge',   'Kangal',               'male',     8, 'large',  'Bursa',
+         1, sample-mirmir.jpg, 'adopted',   NULL, '2026-11-05 12:00:00'),
+    (10, 1, 'Gölge',   'Kangal',               'male',     8, 'small',  'Bursa',
          'Still being checked by the vet, not ready for adoption yet.',
-         0, NULL, 'hidden',    NULL, '2026-11-21 09:00:00'),
+         0, sample-golge.jpg, 'hidden',    NULL, '2026-11-21 09:00:00'),
     (11, 5, 'Tosbik',  'Red-eared slider',     'unknown', 60, 'small',  'Antalya',
          'A slow but curious turtle who needs a large tank.',
-         0, NULL, 'available', NULL, '2026-11-12 17:40:00'),
+         0, sample-tosbik.jpg, 'available', NULL, '2026-11-12 17:40:00'),
     (12, 1, 'Paşa',    'Beagle',               'male',    84, 'medium', 'İstanbul',
          'An older, calm dog looking for a quiet home to spend his golden years.',
-         1, NULL, 'available', NULL, '2026-11-11 08:50:00');
+         1, sample-pasa.jpg, 'available', NULL, '2026-11-11 08:50:00');
 
 -- M2 (devam): adoption_applications
 
@@ -207,4 +206,3 @@ INSERT INTO contact_messages (user_id, name, email, subject, body, is_read) VALU
 (NULL, 'Liam Brooks', 'liam.brooks@example.test', 'Volunteering at the shelter', 'Hi PetPal team, I would love to help out on weekends. Do you accept new volunteers at the Istanbul shelter?', 0),
 (3, 'Ece Kaya', 'user2@petpal.test', 'Vaccination records', 'Thank you for the quick response earlier. Will we receive the full vaccination booklet when picking up an adopted pet?', 1);
 
-SET FOREIGN_KEY_CHECKS = 1;
