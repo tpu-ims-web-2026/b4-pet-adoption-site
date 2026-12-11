@@ -180,8 +180,8 @@ CREATE TABLE IF NOT EXISTS adoption_applications (
 -- Test kullanicilari (Tum test hesaplari icin sifre: Test1234!)
 INSERT INTO users (full_name, email, password_hash, phone, city, role, is_active) VALUES
 ('PetPal Admin', 'admin@petpal.test', '$2y$12$hj4BlDcKBjg.hdWKPBuzOu1W6Ky8y0Lqx/ps6T59w9q5yB/kNa3jS', '+90 555 000 0001', 'Istanbul', 'admin', 1),
-('Kağan Durgut', 'user1@petpal.test', '$2y$12$3/C7DAmKXROy5RfW0bgY..ZXnHbzIHlpnNofDGvFXcZ3BulmIfH.G', '+90 555 000 0002', 'Konya', 'user', 1),
-('Hamit Mert Sayar', 'user2@petpal.test', '$2y$12$/MO7uDaGPhu0qgfDoh0vIu4HnI/DDymSux7yGNAzAmESZL7t/ifK.', '+90 555 000 0003', 'Izmir', 'user', 1);
+('Deniz Yilmaz', 'user1@petpal.test', '$2y$12$3/C7DAmKXROy5RfW0bgY..ZXnHbzIHlpnNofDGvFXcZ3BulmIfH.G', '+90 555 000 0002', 'Ankara', 'user', 1),
+('Ece Kaya', 'user2@petpal.test', '$2y$12$/MO7uDaGPhu0qgfDoh0vIu4HnI/DDymSux7yGNAzAmESZL7t/ifK.', '+90 555 000 0003', 'Izmir', 'user', 1);
 
 -- M3: contact_messages
 
@@ -202,7 +202,7 @@ CREATE TABLE IF NOT EXISTS contact_messages (
 
 -- Sample contact messages
 INSERT INTO contact_messages (user_id, name, email, subject, body, is_read) VALUES
-(2, 'Kağan Durgut', 'user1@petpal.test', 'Question about adoption process', 'Hello, how long does it usually take for an adoption application to be reviewed after submission?', 0),
+(2, 'Deniz Yilmaz', 'user1@petpal.test', 'Question about adoption process', 'Hello, how long does it usually take for an adoption application to be reviewed after submission?', 0),
 (NULL, 'Liam Brooks', 'liam.brooks@example.test', 'Volunteering at the shelter', 'Hi PetPal team, I would love to help out on weekends. Do you accept new volunteers at the Istanbul shelter?', 0),
-(3, 'Hamit Mert Sayar', 'user2@petpal.test', 'Vaccination records', 'Thank you for the quick response earlier. Will we receive the full vaccination booklet when picking up an adopted pet?', 1);
+(3, 'Ece Kaya', 'user2@petpal.test', 'Vaccination records', 'Thank you for the quick response earlier. Will we receive the full vaccination booklet when picking up an adopted pet?', 1);
 
