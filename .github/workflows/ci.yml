@@ -139,18 +139,28 @@ jobs:
             exit 1
           fi
 
-          # 3. AuthZ: Unauthenticated visitor cannot access admin pages
-          for admin_page in admin/index.php admin/pets.php; do
-            code=$(curl -s -o /dev/null -w "%{http_code}" "http://127.0.0.1:8000/${admin_page}")
-            echo "Visitor GET /${admin_page} -> HTTP ${code}"
+          # 3. AuthZ: Unauthenticated visitor cannot access protected member or admin pages
+          for protected_page in profile.php "apply.php?pet_id=1" admin/index.php admin/pets.php admin/pet_form.php; do
+            code=$(curl -s -o /dev/null -w "%{http_code}" "http://127.0.0.1:8000/${protected_page}")
+            echo "Visitor GET /${protected_page} -> HTTP ${code}"
             test "$code" -eq 302
           done
 
-          # 4. AuthZ: Regular user cannot access admin pages
+          # 4. AuthZ: Regular user CAN access member pages, CANNOT access admin pages
           curl -s -c /tmp/user.cookies -b /tmp/user.cookies \
             -d "email=user1@petpal.test&password=Test1234!" \
             http://127.0.0.1:8000/login.php > /dev/null
-          for admin_page in admin/index.php admin/pets.php; do
+          for member_page in profile.php "apply.php?pet_id=1"; do
+            code=$(curl -s -b /tmp/user.cookies -o /tmp/member.html -w "%{http_code}" "http://127.0.0.1:8000/${member_page}")
+            echo "User GET /${member_page} -> HTTP ${code}"
+            test "$code" -eq 200
+            if grep -qE 'Fatal error|Parse error|Warning:|Notice:' /tmp/member.html; then
+              echo "::error::PHP error detected on /${member_page}"
+              cat /tmp/member.html
+              exit 1
+            fi
+          done
+          for admin_page in admin/index.php admin/pets.php admin/pet_form.php; do
             code=$(curl -s -b /tmp/user.cookies -o /dev/null -w "%{http_code}" "http://127.0.0.1:8000/${admin_page}")
             echo "User GET /${admin_page} -> HTTP ${code}"
             test "$code" -ne 200
@@ -160,7 +170,7 @@ jobs:
           curl -s -c /tmp/admin.cookies -b /tmp/admin.cookies \
             -d "email=admin@petpal.test&password=Test1234!" \
             http://127.0.0.1:8000/login.php > /dev/null
-          for admin_page in admin/index.php admin/pets.php; do
+          for admin_page in admin/index.php admin/pets.php admin/pet_form.php; do
             code=$(curl -s -b /tmp/admin.cookies -o /tmp/admin.html -w "%{http_code}" "http://127.0.0.1:8000/${admin_page}")
             echo "Admin GET /${admin_page} -> HTTP ${code}"
             test "$code" -eq 200
