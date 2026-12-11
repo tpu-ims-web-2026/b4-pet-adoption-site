@@ -143,11 +143,56 @@
     min-width: 160px;
 }
 
+/* Filter tabs (used by Manage Pets and admin lists) */
+.status-filter {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 18px;
+}
+
+.status-filter a {
+    display: inline-flex;
+    align-items: center;
+    padding: 6px 14px;
+    font-size: 0.88rem;
+    font-weight: 600;
+    color: var(--color-secondary);
+    background-color: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: 999px;
+    text-decoration: none;
+    transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.status-filter a:hover,
+.status-filter a:focus {
+    background-color: var(--color-primary-light);
+    border-color: var(--color-primary);
+    color: var(--color-primary-dark);
+    text-decoration: none;
+}
+
+.status-filter a.active {
+    background-color: var(--color-primary);
+    border-color: var(--color-primary);
+    color: #ffffff;
+}
+
 /* Responsive tables */
-.table-responsive {
+.table-responsive,
+.table-wrap {
     width: 100%;
     overflow-x: auto;
     -webkit-overflow-scrolling: touch;
+}
+
+.table-thumb {
+    width: 64px;
+    height: 48px;
+    object-fit: cover;
+    border-radius: var(--radius-small);
+    border: 1px solid var(--color-border);
 }
 
 .admin-table {
@@ -207,14 +252,16 @@
 }
 
 /* Action buttons */
-.admin-actions {
+.admin-actions,
+.table-actions {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     gap: 6px;
 }
 
-.admin-actions form {
+.admin-actions form,
+.table-actions form {
     margin: 0;
 }
 
