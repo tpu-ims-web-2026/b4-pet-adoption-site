@@ -1,4 +1,4 @@
-name: CI Pipeline
+name: CI & Security Pipeline
 
 on:
   push:
@@ -10,14 +10,78 @@ permissions:
   contents: read
 
 jobs:
-  lint-and-db:
+  static-security-and-policy:
+    name: Static Security & Host Policy
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+          extensions: pdo_mysql
+
+      - name: PHP Syntax Check (Lint)
+        run: find . -name "*.php" -print0 | xargs -0 -n1 php -l
+
+      - name: Check Prepared Statements Only (No raw query/exec/mysqli)
+        run: |
+          if grep -rnE --include="*.php" '->query\(|->exec\(|mysqli_' .; then
+            echo "::error::Raw SQL query()/exec() or mysqli_ detected. Use PDO prepare() + execute()."
+            exit 1
+          fi
+
+      - name: Check Full PHP Opening Tags
+        run: |
+          if grep -rnP --include="*.php" '<\?(?!php|=|xml)' .; then
+            echo "::error::Short PHP open tag detected. Always use full <?php tags."
+            exit 1
+          fi
+
+      - name: Check Secrets and Host Config Policy
+        run: |
+          if ! grep -q "\$dbPass = '\*\*\*';" config.php; then
+            echo "::error::config.php must keep '***' as the production database password in Git."
+            exit 1
+          fi
+          if grep -rn --include="*.php" --exclude="config.php" 'infinityfree\.com' .; then
+            echo "::error::Host database settings must only live in config.php."
+            exit 1
+          fi
+
+      - name: Check InfinityFree Compatibility (SQL, Filenames, Image Sizes)
+        run: |
+          if grep -vE '^[[:space:]]*--' database.sql | grep -inE 'CREATE[[:space:]]+DATABASE|^[[:space:]]*USE[[:space:]]+|utf8mb4_0900_ai_ci'; then
+            echo "::error::database.sql contains statements/collations unsupported on InfinityFree."
+            exit 1
+          fi
+
+          bad_names=$(git ls-files | grep -vE '^(README\.md|\.github/|\.gitignore)$' | grep -E '[A-Z ]|[^[:ascii:]]' || true)
+          if [ -n "$bad_names" ]; then
+            echo "::error::File/folder names must be lowercase ASCII with no spaces:"
+            echo "$bad_names"
+            exit 1
+          fi
+
+          oversized=$(find . -type f \( -iname "*.jpg" -o -iname "*.jpeg" -o -iname "*.png" -o -iname "*.webp" \) -size +1048576c)
+          if [ -n "$oversized" ]; then
+            echo "::error::Image files must be 1 MB or smaller:"
+            echo "$oversized"
+            exit 1
+          fi
+
+  db-and-integration-tests:
+    name: DB, Smoke, XSS & AuthZ Tests
     runs-on: ubuntu-latest
     services:
       mysql:
         image: mysql:8.0
         env:
           MYSQL_ALLOW_EMPTY_PASSWORD: yes
-          MYSQL_DATABASE: petpal_db
+          MYSQL_DATABASE: petpal
         ports:
           - 3306:3306
         options: --health-cmd="mysqladmin ping" --health-interval=10s --health-timeout=5s --health-retries=3
@@ -30,10 +94,88 @@ jobs:
         uses: shivammathur/setup-php@v2
         with:
           php-version: '8.2'
-          extensions: mysqli, pdo_mysql
+          extensions: pdo_mysql, mbstring, fileinfo
 
-      - name: PHP Syntax Check (Lint)
-        run: find . -name "*.php" -print0 | xargs -0 -n1 php -l
+      - name: Import database.sql and Verify Schema
+        run: |
+          mysql -h 127.0.0.1 -u root petpal < database.sql
+          for tbl in users pet_categories pets adoption_applications contact_messages; do
+            count=$(mysql -h 127.0.0.1 -u root -N -B -e "SELECT COUNT(*) FROM ${tbl};" petpal)
+            echo "Table ${tbl}: ${count} row(s)"
+          done
 
-      - name: Test MySQL Schema Import
-        run: mysql -h 127.0.0.1 -u root petpal_db < database.sql
+      - name: Run Live Smoke, XSS, AuthZ and Contact POST Tests
+        run: |
+          # Use TCP 127.0.0.1 in CI runner (MySQL service exposes TCP, not local Unix socket)
+          sed -i "s/\$dbHost = 'localhost';/\$dbHost = '127.0.0.1';/" config.php
+
+          php -S 127.0.0.1:8000 > /tmp/php-server.log 2>&1 &
+          SERVER_PID=$!
+          trap 'kill $SERVER_PID 2>/dev/null || true' EXIT
+
+          for i in $(seq 1 20); do
+            if curl -sf http://127.0.0.1:8000/index.php > /dev/null; then
+              break
+            fi
+            sleep 0.5
+          done
+
+          # 1. Public pages smoke test (HTTP 200 and no PHP runtime errors)
+          for page in index.php pets.php "pet.php?id=1" about.php login.php register.php; do
+            code=$(curl -s -o /tmp/page.html -w "%{http_code}" "http://127.0.0.1:8000/${page}")
+            echo "GET /${page} -> HTTP ${code}"
+            test "$code" -eq 200
+            if grep -qE 'Fatal error|Parse error|Warning:|Notice:' /tmp/page.html; then
+              echo "::error::PHP error detected on /${page}"
+              cat /tmp/page.html
+              exit 1
+            fi
+          done
+
+          # 2. Reflected XSS protection check
+          curl -s "http://127.0.0.1:8000/pets.php?q=%3Cscript%3Ealert(1)%3C/script%3E" -o /tmp/xss.html
+          if grep -q '<script>alert(1)</script>' /tmp/xss.html; then
+            echo "::error::Unescaped XSS payload found in pets.php output!"
+            exit 1
+          fi
+
+          # 3. AuthZ: Unauthenticated visitor cannot access admin pages
+          for admin_page in admin/index.php admin/pets.php; do
+            code=$(curl -s -o /dev/null -w "%{http_code}" "http://127.0.0.1:8000/${admin_page}")
+            echo "Visitor GET /${admin_page} -> HTTP ${code}"
+            test "$code" -eq 302
+          done
+
+          # 4. AuthZ: Regular user cannot access admin pages
+          curl -s -c /tmp/user.cookies -b /tmp/user.cookies \
+            -d "email=user1@petpal.test&password=Test1234!" \
+            http://127.0.0.1:8000/login.php > /dev/null
+          for admin_page in admin/index.php admin/pets.php; do
+            code=$(curl -s -b /tmp/user.cookies -o /dev/null -w "%{http_code}" "http://127.0.0.1:8000/${admin_page}")
+            echo "User GET /${admin_page} -> HTTP ${code}"
+            test "$code" -ne 200
+          done
+
+          # 5. AuthZ: Admin user CAN access admin pages (HTTP 200)
+          curl -s -c /tmp/admin.cookies -b /tmp/admin.cookies \
+            -d "email=admin@petpal.test&password=Test1234!" \
+            http://127.0.0.1:8000/login.php > /dev/null
+          for admin_page in admin/index.php admin/pets.php; do
+            code=$(curl -s -b /tmp/admin.cookies -o /tmp/admin.html -w "%{http_code}" "http://127.0.0.1:8000/${admin_page}")
+            echo "Admin GET /${admin_page} -> HTTP ${code}"
+            test "$code" -eq 200
+            if grep -qE 'Fatal error|Parse error|Warning:|Notice:' /tmp/admin.html; then
+              echo "::error::PHP error detected on /${admin_page}"
+              cat /tmp/admin.html
+              exit 1
+            fi
+          done
+
+          # 6. Contact form POST persistence test
+          code=$(curl -s -o /dev/null -w "%{http_code}" \
+            -d "name=CI Tester&email=ci@example.test&subject=Pipeline Check&body=Automated contact form integration test message." \
+            http://127.0.0.1:8000/about.php)
+          echo "POST /about.php -> HTTP ${code}"
+          test "$code" -eq 302
+          ci_msg_count=$(mysql -h 127.0.0.1 -u root -N -B -e "SELECT COUNT(*) FROM contact_messages WHERE email='ci@example.test';" petpal)
+          test "$ci_msg_count" -eq 1
