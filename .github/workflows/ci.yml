@@ -54,7 +54,7 @@ jobs:
 
       - name: Check InfinityFree Compatibility (SQL, Filenames, Image Sizes)
         run: |
-          if grep -inE 'CREATE[[:space:]]+DATABASE|^USE[[:space:]]+|utf8mb4_0900_ai_ci' database.sql; then
+          if grep -vE '^[[:space:]]*--' database.sql | grep -inE 'CREATE[[:space:]]+DATABASE|^[[:space:]]*USE[[:space:]]+|utf8mb4_0900_ai_ci'; then
             echo "::error::database.sql contains statements/collations unsupported on InfinityFree."
             exit 1
           fi
