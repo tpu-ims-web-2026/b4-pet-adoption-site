@@ -34,6 +34,13 @@ jobs:
             exit 1
           fi
 
+      - name: Check Dangerous PHP Sinks (Mini SAST)
+        run: |
+          if grep -rnE --include="*.php" '\b(eval|shell_exec|system|passthru|proc_open|popen|unserialize|extract)\s*\(' .; then
+            echo "::error::Dangerous PHP sink detected."
+            exit 1
+          fi
+
       - name: Check Full PHP Opening Tags
         run: |
           if grep -rnP --include="*.php" '<\?(?!php|=|xml)' .; then
@@ -109,7 +116,7 @@ jobs:
           # Use TCP 127.0.0.1 in CI runner (MySQL service exposes TCP, not local Unix socket)
           sed -i "s/\$dbHost = 'localhost';/\$dbHost = '127.0.0.1';/" config.php
 
-          php -S 127.0.0.1:8000 > /tmp/php-server.log 2>&1 &
+          PHP_CLI_SERVER_WORKERS=4 php -S 127.0.0.1:8000 > /tmp/php-server.log 2>&1 &
           SERVER_PID=$!
           trap 'kill $SERVER_PID 2>/dev/null || true' EXIT
 
@@ -140,7 +147,7 @@ jobs:
           fi
 
           # 3. AuthZ: Unauthenticated visitor cannot access protected member or admin pages
-          for protected_page in profile.php "apply.php?pet_id=1" admin/index.php admin/pets.php admin/pet_form.php; do
+          for protected_page in profile.php "apply.php?pet_id=1" admin/index.php admin/pets.php admin/pet_form.php admin/applications.php; do
             code=$(curl -s -o /dev/null -w "%{http_code}" "http://127.0.0.1:8000/${protected_page}")
             echo "Visitor GET /${protected_page} -> HTTP ${code}"
             test "$code" -eq 302
@@ -160,18 +167,18 @@ jobs:
               exit 1
             fi
           done
-          for admin_page in admin/index.php admin/pets.php admin/pet_form.php; do
+          for admin_page in admin/index.php admin/pets.php admin/pet_form.php admin/applications.php; do
             code=$(curl -s -b /tmp/user.cookies -o /dev/null -w "%{http_code}" "http://127.0.0.1:8000/${admin_page}")
             echo "User GET /${admin_page} -> HTTP ${code}"
             test "$code" -ne 200
           done
 
           # 5. AuthZ: Admin user CAN access admin pages (HTTP 200)
-          curl -s -c /tmp/admin.cookies -b /tmp/admin.cookies \
+          curl -s -c /tmp/admin1.cookies -b /tmp/admin1.cookies \
             -d "email=admin@petpal.test&password=Test1234!" \
             http://127.0.0.1:8000/login.php > /dev/null
-          for admin_page in admin/index.php admin/pets.php admin/pet_form.php; do
-            code=$(curl -s -b /tmp/admin.cookies -o /tmp/admin.html -w "%{http_code}" "http://127.0.0.1:8000/${admin_page}")
+          for admin_page in admin/index.php admin/pets.php admin/pet_form.php admin/applications.php; do
+            code=$(curl -s -b /tmp/admin1.cookies -o /tmp/admin.html -w "%{http_code}" "http://127.0.0.1:8000/${admin_page}")
             echo "Admin GET /${admin_page} -> HTTP ${code}"
             test "$code" -eq 200
             if grep -qE 'Fatal error|Parse error|Warning:|Notice:' /tmp/admin.html; then
@@ -189,3 +196,57 @@ jobs:
           test "$code" -eq 302
           ci_msg_count=$(mysql -h 127.0.0.1 -u root -N -B -e "SELECT COUNT(*) FROM contact_messages WHERE email='ci@example.test';" petpal)
           test "$ci_msg_count" -eq 1
+
+          # 7. Signature Feature: Two concurrent admin sessions racing to approve two pending apps for the same pet
+          mysql -h 127.0.0.1 -u root petpal -e "
+            INSERT INTO adoption_applications (user_id, pet_id, home_type, has_other_pets, experience, motivation, status)
+            VALUES
+              (2, 1, 'house_garden', 0, 'Had dogs before', 'We have a fenced garden and plenty of time for daily walks with Luna.', 'pending'),
+              (3, 1, 'apartment', 0, 'First time owner', 'I work from home and would love to give Luna a safe and loving home.', 'pending');
+          "
+          app1=$(mysql -h 127.0.0.1 -u root -N -B -e "SELECT application_id FROM adoption_applications WHERE user_id=2 AND pet_id=1;" petpal)
+          app2=$(mysql -h 127.0.0.1 -u root -N -B -e "SELECT application_id FROM adoption_applications WHERE user_id=3 AND pet_id=1;" petpal)
+
+          # Second independent admin session to avoid PHP session-file serialization
+          curl -s -c /tmp/admin2.cookies -b /tmp/admin2.cookies \
+            -d "email=admin@petpal.test&password=Test1234!" \
+            http://127.0.0.1:8000/login.php > /dev/null
+
+          # Fetch review pages (HTTP 200) and extract CSRF tokens
+          code1=$(curl -s -b /tmp/admin1.cookies -o /tmp/app1.html -w "%{http_code}" "http://127.0.0.1:8000/admin/application.php?id=${app1}")
+          code2=$(curl -s -b /tmp/admin2.cookies -o /tmp/app2.html -w "%{http_code}" "http://127.0.0.1:8000/admin/application.php?id=${app2}")
+          test "$code1" -eq 200
+          test "$code2" -eq 200
+          csrf1=$(grep -oP 'name="csrf_token" value="\K[^"]+' /tmp/app1.html | head -n1)
+          csrf2=$(grep -oP 'name="csrf_token" value="\K[^"]+' /tmp/app2.html | head -n1)
+          test -n "$csrf1"
+          test -n "$csrf2"
+
+          # Verify bad CSRF token is rejected before racing
+          curl -s -b /tmp/admin1.cookies -o /dev/null \
+            -d "application_id=${app1}&csrf_token=invalid_token&action=approve" \
+            "http://127.0.0.1:8000/admin/application.php?id=${app1}"
+          pet_status_before=$(mysql -h 127.0.0.1 -u root -N -B -e "SELECT status FROM pets WHERE pet_id=1;" petpal)
+          test "$pet_status_before" = "available"
+
+          # Fire two concurrent approve requests for the same pet
+          curl -s -b /tmp/admin1.cookies -o /dev/null \
+            -d "application_id=${app1}&csrf_token=${csrf1}&action=approve&admin_note=Approved+by+Admin+1" \
+            "http://127.0.0.1:8000/admin/application.php?id=${app1}" &
+          pid1=$!
+          curl -s -b /tmp/admin2.cookies -o /dev/null \
+            -d "application_id=${app2}&csrf_token=${csrf2}&action=approve&admin_note=Approved+by+Admin+2" \
+            "http://127.0.0.1:8000/admin/application.php?id=${app2}" &
+          pid2=$!
+          wait $pid1 $pid2
+
+          # Assert one pet, one adopter invariant
+          pet_status=$(mysql -h 127.0.0.1 -u root -N -B -e "SELECT status FROM pets WHERE pet_id=1;" petpal)
+          approved_cnt=$(mysql -h 127.0.0.1 -u root -N -B -e "SELECT COUNT(*) FROM adoption_applications WHERE pet_id=1 AND status='approved';" petpal)
+          rejected_cnt=$(mysql -h 127.0.0.1 -u root -N -B -e "SELECT COUNT(*) FROM adoption_applications WHERE pet_id=1 AND status='rejected' AND admin_note='Adopted by another applicant';" petpal)
+          pending_cnt=$(mysql -h 127.0.0.1 -u root -N -B -e "SELECT COUNT(*) FROM adoption_applications WHERE pet_id=1 AND status='pending';" petpal)
+          echo "Signature race result -> pet=${pet_status}, approved=${approved_cnt}, auto_rejected=${rejected_cnt}, pending=${pending_cnt}"
+          test "$pet_status" = "adopted"
+          test "$approved_cnt" -eq 1
+          test "$rejected_cnt" -eq 1
+          test "$pending_cnt" -eq 0
