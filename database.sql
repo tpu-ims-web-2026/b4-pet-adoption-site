@@ -181,7 +181,31 @@ CREATE TABLE IF NOT EXISTS adoption_applications (
 INSERT INTO users (full_name, email, password_hash, phone, city, role, is_active) VALUES
 ('PetPal Admin', 'admin@petpal.test', '$2y$12$hj4BlDcKBjg.hdWKPBuzOu1W6Ky8y0Lqx/ps6T59w9q5yB/kNa3jS', '+90 555 000 0001', 'Istanbul', 'admin', 1),
 ('Deniz Yilmaz', 'user1@petpal.test', '$2y$12$3/C7DAmKXROy5RfW0bgY..ZXnHbzIHlpnNofDGvFXcZ3BulmIfH.G', '+90 555 000 0002', 'Ankara', 'user', 1),
-('Ece Kaya', 'user2@petpal.test', '$2y$12$/MO7uDaGPhu0qgfDoh0vIu4HnI/DDymSux7yGNAzAmESZL7t/ifK.', '+90 555 000 0003', 'Izmir', 'user', 1);
+('Ece Kaya', 'user2@petpal.test', '$2y$12$/MO7uDaGPhu0qgfDoh0vIu4HnI/DDymSux7yGNAzAmESZL7t/ifK.', '+90 555 000 0003', 'Izmir', 'user', 1),
+('Kerem Aydin', 'user3@petpal.test', '$2y$12$3/C7DAmKXROy5RfW0bgY..ZXnHbzIHlpnNofDGvFXcZ3BulmIfH.G', '+90 555 000 0004', 'Bursa', 'user', 1);
+
+-- Sample adoption applications (all statuses; pet_id=9 Mirmir matches adopted status)
+INSERT INTO adoption_applications
+    (user_id, pet_id, home_type, has_other_pets, experience, motivation, status, admin_note, reviewed_by, reviewed_at, created_at)
+VALUES
+    (2, 9, 'apartment', 0, 'Cared for two rescue cats for six years.',
+     'I have a quiet apartment with sunny windows and would love to give Mirmir a calm, permanent home.',
+     'approved', 'Great home environment and prior cat care experience.', 1, '2026-11-22 14:30:00', '2026-11-20 11:00:00'),
+    (3, 9, 'house', 1, 'Growing up we always had indoor cats.',
+     'Looking for a gentle companion cat to join our family home in Izmir.',
+     'rejected', 'Adopted by another applicant', 1, '2026-11-22 14:30:00', '2026-11-21 09:45:00'),
+    (2, 2, 'apartment', 0, 'Experienced with young indoor cats and regular vet care.',
+     'Karamel sounds playful and affectionate. I work hybrid hours and can spend plenty of time with him.',
+     'pending', NULL, NULL, NULL, '2026-11-26 10:15:00'),
+    (3, 2, 'house_garden', 0, 'First-time cat adopter, already prepared all supplies.',
+     'We have a cozy home and want to adopt a friendly tabby cat to care for long term.',
+     'pending', NULL, NULL, NULL, '2026-11-26 15:40:00'),
+    (4, 3, 'house', 0, 'Kept a pet rabbit for four years during university.',
+     'I know how to provide fresh greens, hay, and a quiet indoor pen for Pamuk.',
+     'pending', NULL, NULL, NULL, '2026-11-27 13:20:00'),
+    (4, 4, 'apartment', 1, 'Currently have one calm senior cat.',
+     'Would love to welcome Zeytin into a peaceful home with lots of patience.',
+     'rejected', 'Zeytin prefers to be the only pet in a quiet household.', 1, '2026-11-25 16:00:00', '2026-11-24 18:10:00');
 
 -- M3: contact_messages
 
