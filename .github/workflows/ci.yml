@@ -147,7 +147,7 @@ jobs:
           fi
 
           # 3. AuthZ: Unauthenticated visitor cannot access protected member or admin pages
-          for protected_page in profile.php "apply.php?pet_id=1" admin/index.php admin/pets.php admin/pet_form.php admin/applications.php admin/users.php; do
+          for protected_page in profile.php "apply.php?pet_id=1" admin/index.php admin/pets.php admin/pet_form.php admin/applications.php admin/users.php admin/messages.php; do
             code=$(curl -s -o /dev/null -w "%{http_code}" "http://127.0.0.1:8000/${protected_page}")
             echo "Visitor GET /${protected_page} -> HTTP ${code}"
             test "$code" -eq 302
@@ -167,7 +167,7 @@ jobs:
               exit 1
             fi
           done
-          for admin_page in admin/index.php admin/pets.php admin/pet_form.php admin/applications.php admin/users.php; do
+          for admin_page in admin/index.php admin/pets.php admin/pet_form.php admin/applications.php admin/users.php admin/messages.php; do
             code=$(curl -s -b /tmp/user.cookies -o /dev/null -w "%{http_code}" "http://127.0.0.1:8000/${admin_page}")
             echo "User GET /${admin_page} -> HTTP ${code}"
             test "$code" -ne 200
@@ -177,7 +177,7 @@ jobs:
           curl -s -c /tmp/admin1.cookies -b /tmp/admin1.cookies \
             -d "email=admin@petpal.test&password=Test1234!" \
             http://127.0.0.1:8000/login.php > /dev/null
-          for admin_page in admin/index.php admin/pets.php admin/pet_form.php admin/applications.php admin/users.php; do
+          for admin_page in admin/index.php admin/pets.php admin/pet_form.php admin/applications.php admin/users.php admin/messages.php; do
             code=$(curl -s -b /tmp/admin1.cookies -o /tmp/admin.html -w "%{http_code}" "http://127.0.0.1:8000/${admin_page}")
             echo "Admin GET /${admin_page} -> HTTP ${code}"
             test "$code" -eq 200
