@@ -16,19 +16,19 @@
    ===================================================================== */
 :root {
     /* --- Ana marka renkleri --- */
-    --color-primary:        #e07a5f;   /* ana renk: logo, aktif menü, linkler (şimdilik mercan turuncusu) */
-    --color-primary-dark:   #c25e44;   /* ana rengin koyusu: link üzerine gelince (hover) */
-    --color-primary-light:  #fbe3db;   /* ana rengin açığı: rozet ve vurgu arka planları */
-    --color-secondary:      #3d405b;   /* ikinci renk: header ve footer arka planı (şimdilik lacivert-gri) */
-    --color-accent:         #81b29a;   /* vurgu rengi: "yuva bekliyor" gibi olumlu bilgiler (şimdilik adaçayı yeşili) */
+   --color-primary:        #E06E07;   /* turuncu: düğmeler, linkler, aktif menü */
+   --color-primary-dark:   #793417;   /* koyu kahve: hover */
+   --color-primary-light:  #FAF4EE;   /* açık krem: rozet ve vurgu arka planları */
+   --color-secondary:      #532515;   /* en koyu kahve: header ve footer */
+   --color-accent:         #81b29a;   /* yeşil kalsın: "available" etiketleri */
 
     /* --- Metin renkleri --- */
     --color-text:           #2b2d42;   /* normal yazı rengi */
     --color-text-muted:     #6c6f85;   /* soluk yazı: açıklamalar, küçük bilgiler */
-    --color-text-on-dark:   #f4f1de;   /* koyu arka plan üzerindeki yazı (header, footer) */
+    --color-text-on-dark:   #FAF4EE;   /* header ve footer yazısı */
 
     /* --- Arka plan ve çizgi renkleri --- */
-    --color-bg:             #faf8f3;   /* sayfanın genel arka planı (krem) */
+    --color-bg:             #FCF8F5;   /* sayfa arka planı */
     --color-surface:        #ffffff;   /* kartların ve kutuların arka planı */
     --color-border:         #e4e0d6;   /* ince çerçeve ve ayırıcı çizgiler */
 
